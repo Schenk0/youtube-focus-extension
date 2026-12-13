@@ -17,7 +17,7 @@ A Chrome extension that tracks your YouTube watch time and helps you stay focuse
 **Focus Mode**
 - Shorts are always blocked (redirects to home)
 - Optional: Block side recommendations on video pages
-- Optional: Block home feed to avoid endless browsing
+- Optional: Block the home feed at all times or only when you reach your daily watch limit
 
 ## Installation
 

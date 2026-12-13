@@ -22,6 +22,7 @@ function getWeekKey() {
 
 /* ===== Time limit blocking state (declared early for use throughout) ===== */
 
+let dailyLimitReached = false;
 let isBlocked = false;
 let allowedVideoId = null;
 let allowedTabId = null;
@@ -57,25 +58,23 @@ document.addEventListener("visibilitychange", () => {
 
 /* ===== Blocking settings ===== */
 
-let blockSettings = {
+const defaultBlockSettings = {
   blockSideRecommendations: false,
-  blockHomeRecommendations: false
+  blockHomeRecommendations: false,
+  blockHomeAtLimit: false
 };
+let blockSettings = defaultBlockSettings;
 
 function loadBlockSettings() {
-  chrome.storage.local.get(
-    ["blockSideRecommendations", "blockHomeRecommendations"],
-    (data) => {
-      blockSettings.blockSideRecommendations = data.blockSideRecommendations || false;
-      blockSettings.blockHomeRecommendations = data.blockHomeRecommendations || false;
-      applyBlockingFeatures();
-    }
-  );
+  chrome.storage.local.get(defaultBlockSettings, (data) => {
+    blockSettings = data;
+    applyBlockingFeatures();
+  });
 }
 
 // Listen for settings changes
 chrome.storage.onChanged.addListener((changes) => {
-  if (changes.blockSideRecommendations || changes.blockHomeRecommendations) {
+  if (Object.keys(defaultBlockSettings).some((key) => changes[key])) {
     loadBlockSettings();
   }
   if (changes.autoSpeed2x) {
@@ -258,19 +257,17 @@ function isSideRecommendation(node) {
 
 /* ===== Home recommendations blocking ===== */
 
-function isHomeRecommendation(node) {
-  if (!(node instanceof HTMLElement)) return false;
-  if (location.pathname !== "/" && !location.pathname.startsWith("/feed")) return false;
-  
-  if (node.tagName === "YTD-RICH-GRID-RENDERER") return true;
-  if (node.tagName === "YTD-RICH-SECTION-RENDERER") return true;
-  if (node.tagName === "YTD-RICH-ITEM-RENDERER") return true;
-  
-  return false;
-}
+function updateHomeFeed() {
+  const blockHome = blockSettings.blockHomeRecommendations ||
+    (blockSettings.blockHomeAtLimit && dailyLimitReached);
+  const onHome = location.pathname === "/" || location.pathname.startsWith("/feed");
 
-function showHomeBlockedMessage() {
-  if (location.pathname !== "/" && !location.pathname.startsWith("/feed")) return;
+  // Hiding the grid lets open tabs recover when the daily limit resets.
+  document.body.classList.toggle("yt-block-home", onHome && blockHome);
+  if (!onHome || !blockHome) {
+    document.getElementById("yt-home-blocked")?.remove();
+    return;
+  }
   if (document.querySelector("#yt-home-blocked")) return;
   
   const msg = document.createElement("div");
@@ -283,11 +280,6 @@ function showHomeBlockedMessage() {
   document.body.appendChild(msg);
 }
 
-function hideHomeBlockedMessage() {
-  const msg = document.querySelector("#yt-home-blocked");
-  if (msg) msg.remove();
-}
-
 /* ===== Apply blocking features ===== */
 
 function shouldRemoveNode(node) {
@@ -296,12 +288,6 @@ function shouldRemoveNode(node) {
   
   // Conditionally block side recommendations
   if (blockSettings.blockSideRecommendations && isSideRecommendation(node)) {
-    return true;
-  }
-  
-  // Conditionally block home recommendations
-  if (blockSettings.blockHomeRecommendations && isHomeRecommendation(node)) {
-    showHomeBlockedMessage();
     return true;
   }
   
@@ -321,19 +307,10 @@ function sweepAndRemove(root) {
   toRemove.forEach((el) => el.remove());
 }
 
-function isOnHomePage() {
-  return location.pathname === "/" || location.pathname.startsWith("/feed");
-}
-
 function applyBlockingFeatures() {
-  // Redirect if on shorts page
   redirectIfShorts();
-  
-  // Handle home blocked message - hide if not on home or if setting is off
-  if (!blockSettings.blockHomeRecommendations || !isOnHomePage()) {
-    hideHomeBlockedMessage();
-  }
-  
+  updateHomeFeed();
+
   // Sweep existing elements
   sweepAndRemove(document.body);
 }
@@ -494,6 +471,10 @@ function checkTimeLimit() {
       
       const limitSeconds = (dailyLimit + bonusMinutes) * 60;
       const overLimit = watchToday >= limitSeconds;
+      if (dailyLimitReached !== overLimit) {
+        dailyLimitReached = overLimit;
+        updateHomeFeed();
+      }
       
       // Check if current video is the allowed one
       const currentVideoId = getVideoId();
