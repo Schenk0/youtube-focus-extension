@@ -109,7 +109,16 @@
   margin-top: 32px !important;
 }
 
-/* ===== Home feed blocked message ===== */
+/* ===== Home feed blocking ===== */
+
+body.yt-block-home :is(ytd-rich-grid-renderer, ytd-rich-section-renderer, ytd-rich-item-renderer) {
+  display: none !important;
+}
+
+/* Some /feed pages have no recommendations to replace. */
+body.yt-block-home:not(:has(ytd-rich-grid-renderer, ytd-rich-section-renderer, ytd-rich-item-renderer)) > #yt-home-blocked {
+  display: none;
+}
 
 #yt-home-blocked {
   position: fixed;
