@@ -269,10 +269,11 @@ document.getElementById("save-limit").addEventListener("click", () => {
 
 function loadBlockingSettings() {
   chrome.storage.local.get(
-    ["blockSideRecommendations", "blockHomeRecommendations", "autoSpeed2x"],
+    ["blockSideRecommendations", "blockHomeRecommendations", "blockHomeAtLimit", "autoSpeed2x"],
     (data) => {
       document.getElementById("block-side").checked = data.blockSideRecommendations || false;
       document.getElementById("block-home").checked = data.blockHomeRecommendations || false;
+      document.getElementById("block-home-at-limit").checked = data.blockHomeAtLimit || false;
       document.getElementById("auto-speed").checked = data.autoSpeed2x || false;
     }
   );
@@ -286,6 +287,10 @@ document.getElementById("block-side").addEventListener("change", (e) => {
 
 document.getElementById("block-home").addEventListener("change", (e) => {
   chrome.storage.local.set({ blockHomeRecommendations: e.target.checked });
+});
+
+document.getElementById("block-home-at-limit").addEventListener("change", (e) => {
+  chrome.storage.local.set({ blockHomeAtLimit: e.target.checked });
 });
 
 document.getElementById("auto-speed").addEventListener("change", (e) => {
